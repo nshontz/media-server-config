@@ -7,13 +7,34 @@
     jellyfin_email: "{{ vault_jellyfin_email | default('nickshontz@gmail.com') }}"
 
   tasks:
+    - name: Create keyrings directory
+      file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    - name: Refresh Caddy GPG key
+      shell: curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+
+    - name: Add shontzfam user to render group for VAAPI hardware encoding
+      user:
+        name: shontzfam
+        groups: render
+        append: yes
+
+    - name: Add root user to render group for VAAPI access in cron jobs
+      user:
+        name: root
+        groups: render
+        append: yes
+
     - name: Update apt cache
       apt:
         update_cache: yes
 
     - name: Add universe repository
       apt_repository:
-        repo: "deb http://archive.ubuntu.com/ubuntu {{ ansible_distribution_release }} universe"
+        repo: "deb http://archive.ubuntu.com/ubuntu {{ ansible_facts["distribution_release"] }} universe"
         state: present
 
     - name: Install prerequisites
@@ -37,6 +58,7 @@
           - apt-transport-https
           - nodejs
           - npm
+          - ffmpeg
           - git
         state: present
 
@@ -65,28 +87,22 @@
         mode: '0644'
       notify: apply netplan
 
-    - name: Create keyrings directory
-      file:
-        path: /etc/apt/keyrings
-        state: directory
-        mode: '0755'
-
     - name: Add Jellyfin GPG key
       get_url:
         url: https://repo.jellyfin.org/jellyfin_team.gpg.key
         dest: /etc/apt/keyrings/jellyfin_team.gpg.key
         mode: '0644'
 
+    - name: Remove existing Jellyfin sources list to prevent duplicate entries
+      file:
+        path: /etc/apt/sources.list.d/jellyfin.list
+        state: absent
+
     - name: Add Jellyfin repository
       apt_repository:
-        repo: "deb [signed-by=/etc/apt/keyrings/jellyfin_team.gpg.key] https://repo.jellyfin.org/ubuntu {{ ansible_distribution_release }} main"
+        repo: "deb [signed-by=/etc/apt/keyrings/jellyfin_team.gpg.key] https://repo.jellyfin.org/ubuntu {{ ansible_facts["distribution_release"] }} main"
         filename: jellyfin
         state: present
-
-    - name: Add Caddy GPG key
-      shell: curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-      args:
-        creates: /usr/share/keyrings/caddy-stable-archive-keyring.gpg
 
     - name: Add Caddy repository
       apt_repository:
@@ -103,6 +119,16 @@
         name:
           - jellyfin
           - jellyfin-web
+        state: present
+
+    - name: Install ffmpeg (for lossless media concatenation)
+      apt:
+        name: ffmpeg
+        state: present
+
+    - name: Install HandBrake CLI (for H.265 re-encoding)
+      snap:
+        name: handbrake-jz
         state: present
 
     - name: Install Caddy
@@ -436,6 +462,14 @@
         minute: "15"
         hour: "6"
         job: "wget -O /var/lib/jellyfin/livetv/channels_raw.m3u https://iptv-org.github.io/iptv/index.m3u && grep -v -E '(flix|BET|MTV|VH1|Comedy Central|Nickelodeon|Nick Jr|TeenNick|TV Land|Paramount|Pluto)' /var/lib/jellyfin/livetv/channels_raw.m3u > /var/lib/jellyfin/livetv/channels.m3u && chown jellyfin:jellyfin /var/lib/jellyfin/livetv/channels.m3u"
+        user: root
+
+    - name: Create nightly media processing cron job
+      cron:
+        name: "Process and organize new media files for Jellyfin"
+        minute: "0"
+        hour: "2"
+        job: "/mnt/media-library/Processing/scripts/process_all.sh >> /mnt/media-library/Processing/scripts/logs/cron.log 2>&1"
         user: root
 
 
