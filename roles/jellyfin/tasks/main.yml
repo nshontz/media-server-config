@@ -1,0 +1,87 @@
+---
+- name: Create keyrings directory
+  file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: '0755'
+
+- name: Add Jellyfin GPG key
+  get_url:
+    url: https://repo.jellyfin.org/jellyfin_team.gpg.key
+    dest: /etc/apt/keyrings/jellyfin_team.gpg.key
+    mode: '0644'
+
+- name: Remove existing Jellyfin sources list to prevent duplicate entries
+  file:
+    path: /etc/apt/sources.list.d/jellyfin.list
+    state: absent
+
+- name: Add Jellyfin repository
+  apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/jellyfin_team.gpg.key] https://repo.jellyfin.org/ubuntu {{ ansible_facts['distribution_release'] }} main"
+    filename: jellyfin
+    state: present
+
+- name: Install Jellyfin and web client
+  apt:
+    name:
+      - jellyfin
+      - jellyfin-web
+    state: present
+    update_cache: yes
+
+- name: Enable Jellyfin service
+  systemd:
+    name: jellyfin
+    enabled: yes
+    daemon_reload: yes
+
+- name: Start Jellyfin service
+  systemd:
+    name: jellyfin
+    state: started
+
+- name: Wait for Jellyfin to start
+  wait_for:
+    port: 8096
+    host: localhost
+    timeout: 120
+
+- name: Check if Jellyfin configuration directory exists
+  stat:
+    path: /etc/jellyfin
+  register: jellyfin_config_dir
+
+- name: Create Jellyfin configuration directory
+  file:
+    path: /etc/jellyfin
+    state: directory
+    owner: jellyfin
+    group: jellyfin
+    mode: '0755'
+  when: not jellyfin_config_dir.stat.exists
+
+# /mnt/media-library is NTFS via ntfs-3g (umask=000, uid=1000), so owner and
+# mode are fixed by the mount options and not set here. rsync uses -rt instead
+# of -a for the same reason.
+- name: Create Jellyfin backup directory
+  file:
+    path: /mnt/media-library/_backups/jellyfin
+    state: directory
+
+- name: Deploy Jellyfin configuration backup script
+  copy:
+    src: backup-jellyfin-config.sh
+    dest: /usr/local/bin/backup-jellyfin-config.sh
+    owner: root
+    group: root
+    mode: '0755'
+
+# 09:30 UTC (2:30 AM MST / 3:30 AM MDT)
+- name: Create daily Jellyfin configuration backup cron job
+  cron:
+    name: "Backup Jellyfin configuration"
+    minute: "30"
+    hour: "9"
+    job: "/usr/local/bin/backup-jellyfin-config.sh >> /var/log/media-server/jellyfin-backup.log 2>&1"
+    user: root

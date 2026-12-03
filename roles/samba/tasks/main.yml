@@ -1,0 +1,90 @@
+---
+- name: Configure Samba global settings for Mac compatibility
+  blockinfile:
+    path: /etc/samba/smb.conf
+    insertafter: "\\[global\\]"
+    block: |
+      # Mac compatibility settings
+      vfs objects = catia fruit streams_xattr
+      fruit:metadata = stream
+      fruit:model = MacSamba
+      fruit:posix_rename = yes
+      fruit:veto_appledouble = no
+      fruit:wipe_intentionally_left_blank_rfork = yes
+      fruit:delete_empty_adfiles = yes
+      fruit:advertise_fullsync = true
+
+      # Network discovery
+      netbios name = JELLYFIN-SERVER
+      server string = Jellyfin Media Server
+      workgroup = WORKGROUP
+
+      # Enable network browsing
+      local master = yes
+      domain master = yes
+      preferred master = yes
+      os level = 65
+    marker: "# {mark} ANSIBLE MANAGED BLOCK - Mac Compatibility"
+  notify: restart samba
+
+- name: Configure Samba share for media folder
+  blockinfile:
+    path: /etc/samba/smb.conf
+    block: |
+      [internal]
+          comment = Jellyfin Media Share
+          path = /srv/media
+          browseable = yes
+          read only = no
+          guest ok = yes
+          public = yes
+          writable = yes
+          create mask = 0666
+          directory mask = 0777
+          force user = nobody
+          force group = nogroup
+          wide links = no
+          unix extensions = no
+          # Mac-specific options
+          vfs objects = catia fruit streams_xattr
+          fruit:time machine = no
+          fruit:locking = netatalk
+    marker: "# {mark} ANSIBLE MANAGED BLOCK - Media Share"
+  notify: restart samba
+
+- name: Configure Samba share for movies folder
+  blockinfile:
+    path: /etc/samba/smb.conf
+    block: |
+      [big-red]
+          comment = Movies Share
+          path = /mnt/media-library/
+          browseable = yes
+          read only = no
+          guest ok = yes
+          public = yes
+          writable = yes
+          create mask = 0666
+          directory mask = 0777
+          force user = nobody
+          force group = nogroup
+          wide links = no
+          unix extensions = no
+          # Mac-specific options
+          vfs objects = catia fruit streams_xattr
+          fruit:time machine = no
+          fruit:locking = netatalk
+    marker: "# {mark} ANSIBLE MANAGED BLOCK - Movies Share"
+  notify: restart samba
+
+- name: Start and enable Samba service
+  systemd:
+    name: smbd
+    state: started
+    enabled: yes
+
+- name: Start and enable Avahi daemon for network discovery
+  systemd:
+    name: avahi-daemon
+    state: started
+    enabled: yes

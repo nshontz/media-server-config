@@ -1,0 +1,9 @@
+---
+- name: Configure network interface with static IP
+  template:
+    src: 01-ethernet.yaml.j2
+    dest: /etc/netplan/01-ethernet.yaml
+    owner: root
+    group: root
+    mode: '0644'
+  notify: validate netplan

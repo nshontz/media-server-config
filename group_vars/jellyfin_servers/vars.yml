@@ -1,0 +1,33 @@
+---
+# Non-secret host settings. Secrets live in vault.yml (encrypted with ansible-vault).
+
+media_user: shontzfam
+
+network_interface: enp1s0
+static_ip_cidr: 192.168.68.94/24
+default_gateway: 192.168.68.1
+dns_servers:
+  - 8.8.8.8
+  - 8.8.4.4
+
+# Jellyfin ports 8096/8920 are only reachable from these ranges. Remote access
+# goes through Caddy on 80/443.
+#   192.168.68.0/22  router DHCP range (68.0 to 71.255), wider than the server's static /24
+#   fc00::/7         IPv6 unique local addresses (fd12:..., fd6c:... on this LAN)
+#   fe80::/10        IPv6 link-local
+# Apple devices often prefer IPv6, so the IPv6 ranges are required.
+lan_subnets:
+  - 192.168.68.0/22
+  - fc00::/7
+  - fe80::/10
+
+# Apple TV, pinged every second by the playback monitor (diagnostics role).
+# Give it a DHCP reservation so this stays correct.
+appletv_ip: 192.168.68.71
+
+jellyfin_domain: "{{ vault_jellyfin_domain }}"
+jellyfin_email: "{{ vault_jellyfin_email }}"
+
+# Optional. Used by the playback monitor (task and session logging) and the live
+# TV update (starts Jellyfin's Refresh Guide task after each build).
+jellyfin_api_key: "{{ vault_jellyfin_api_key | default('') }}"

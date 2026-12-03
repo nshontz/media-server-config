@@ -1,0 +1,30 @@
+# WARNING: This file is managed by Ansible.
+# DO NOT EDIT MANUALLY - Changes will be overwritten.
+# Edit the source file in the Ansible repository instead.
+
+[Unit]
+Description=Playback freeze monitor (media drive, ntfs-3g, network, Apple TV ping, Jellyfin tasks)
+After=network-online.target jellyfin.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=playback-monitor
+Group=playback-monitor
+EnvironmentFile=/etc/default/playback-monitor
+ExecStart=/usr/bin/python3 /usr/local/bin/playback-monitor.py
+Restart=on-failure
+RestartSec=30
+Nice=10
+
+# ping needs raw sockets; everything else is read-only /proc access.
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths={{ playback_monitor_log_dir }}
+
+[Install]
+WantedBy=multi-user.target

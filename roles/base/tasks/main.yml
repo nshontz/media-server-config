@@ -1,0 +1,59 @@
+---
+- name: Add media user to render group for VAAPI hardware encoding
+  user:
+    name: "{{ media_user }}"
+    groups: render
+    append: yes
+
+- name: Add root user to render group for VAAPI access in cron jobs
+  user:
+    name: root
+    groups: render
+    append: yes
+
+- name: Update apt cache
+  apt:
+    update_cache: yes
+
+- name: Add universe repository
+  apt_repository:
+    repo: "deb http://archive.ubuntu.com/ubuntu {{ ansible_facts['distribution_release'] }} universe"
+    state: present
+
+- name: Install prerequisites
+  apt:
+    name:
+      - ca-certificates
+      - wget
+      - curl
+      - gnupg
+      - lsb-release
+      - openssh-server
+      - vim
+      - ufw
+      - samba
+      - snapd
+      - avahi-daemon
+      - exfat-fuse
+      - debian-keyring
+      - debian-archive-keyring
+      - ffmpeg
+      - git
+      - logrotate
+    state: present
+
+- name: Create media server log directory
+  file:
+    path: /var/log/media-server
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Configure log rotation for media server logs
+  copy:
+    src: logrotate-media-server
+    dest: /etc/logrotate.d/media-server
+    owner: root
+    group: root
+    mode: '0644'

@@ -1,0 +1,12 @@
+---
+# Copy to vault.yml, fill in, then encrypt before committing:
+#   cp vault.yml.example vault.yml
+#   ansible-vault encrypt group_vars/jellyfin_servers/vault.yml
+# Never commit vault.yml unencrypted.
+
+vault_ansible_become_pass: YOUR_SUDO_PASSWORD_HERE
+vault_jellyfin_domain: YOUR_DOMAIN_HERE
+vault_jellyfin_email: YOUR_EMAIL_HERE
+# Optional: lets the playback monitor log Jellyfin tasks and sessions, and lets
+# the live TV update refresh Jellyfin's guide right after each build.
+vault_jellyfin_api_key: YOUR_JELLYFIN_API_KEY_HERE

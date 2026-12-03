@@ -1,0 +1,8 @@
+---
+# Set to false to stop and disable the playback monitor once the freeze is found.
+diagnostics_enabled: true
+
+playback_monitor_mount: /mnt/media-library
+playback_monitor_ping_target: "{{ appletv_ip }}"
+playback_monitor_timezone: America/Denver
+playback_monitor_log_dir: /var/log/media-server/diagnostics

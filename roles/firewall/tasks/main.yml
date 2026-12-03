@@ -1,0 +1,41 @@
+---
+- name: Configure firewall rules
+  ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+  loop:
+    - { port: "22", proto: "tcp" }
+    - { port: "80", proto: "tcp" }
+    - { port: "443", proto: "tcp" }
+    - { port: "443", proto: "udp" }
+    - { port: "1900", proto: "udp" }
+    - { port: "7359", proto: "udp" }
+
+# Added before the open rules below are removed, so LAN access never drops.
+- name: Allow Jellyfin ports from the LAN only
+  ufw:
+    rule: allow
+    port: "{{ item.0 }}"
+    proto: tcp
+    from_ip: "{{ item.1 }}"
+  loop: "{{ ['8096', '8920'] | product(lan_subnets) | list }}"
+
+- name: Remove old open-to-anywhere Jellyfin firewall rules
+  ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+    delete: yes
+  loop:
+    - "8096"
+    - "8920"
+
+- name: Allow Samba through firewall
+  ufw:
+    rule: allow
+    name: Samba
+
+- name: Enable firewall
+  ufw:
+    state: enabled

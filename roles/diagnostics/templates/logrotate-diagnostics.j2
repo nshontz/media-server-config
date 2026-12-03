@@ -1,0 +1,15 @@
+# WARNING: This file is managed by Ansible.
+# DO NOT EDIT MANUALLY - Changes will be overwritten.
+# Edit the source file in the Ansible repository instead.
+
+# One line per second is about 15 MB a day before compression.
+{{ playback_monitor_log_dir }}/*.log {
+    su playback-monitor playback-monitor
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 playback-monitor playback-monitor
+}

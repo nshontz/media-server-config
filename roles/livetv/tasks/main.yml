@@ -1,0 +1,72 @@
+---
+- name: Create live TV directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: '0755'
+    owner: jellyfin
+    group: jellyfin
+  loop:
+    - /var/lib/jellyfin/livetv
+    - /var/lib/jellyfin/livetv/epg
+    - /var/lib/jellyfin/livetv/sources
+
+# Retired 2026-12-03: the iptv-org playlist and USA Locals guide never shared
+# channel ids, so the guide never matched. See update-livetv.py.
+- name: Remove retired live TV cron jobs
+  cron:
+    name: "{{ item }}"
+    user: root
+    state: absent
+  loop:
+    - "Update M3U playlist"
+    - "Update EPG data"
+
+- name: Remove retired live TV scripts and data
+  file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /usr/local/bin/update-m3u.sh
+    - /usr/local/bin/update-epg.sh
+    - /var/lib/jellyfin/livetv/channels_raw.m3u
+    - /opt/iptv-epg
+
+- name: Read git safe directories
+  command: git config --global --get-all safe.directory
+  register: git_safe_directories
+  changed_when: false
+  failed_when: git_safe_directories.rc not in [0, 1]
+
+- name: Remove retired /opt/iptv-epg git safe directory
+  command: git config --global --unset-all safe.directory '^/opt/iptv-epg$'
+  when: "'/opt/iptv-epg' in git_safe_directories.stdout_lines"
+
+# Holds the Jellyfin API key, so root-only and kept out of --diff output.
+- name: Deploy live TV update settings
+  template:
+    src: livetv-update.env.j2
+    dest: /etc/default/livetv-update
+    owner: root
+    group: root
+    mode: '0600'
+  diff: false
+  notify: build live tv lineup
+
+- name: Deploy live TV update script
+  copy:
+    src: update-livetv.py
+    dest: /usr/local/bin/update-livetv.py
+    owner: root
+    group: root
+    mode: '0755'
+  notify: build live tv lineup
+
+# Every 6 hours at :20. The guides only cover the next 12 to 24 hours.
+- name: Create live TV update cron job
+  cron:
+    name: "Update live TV playlist and guide"
+    minute: "20"
+    hour: "*/6"
+    job: "/usr/bin/python3 /usr/local/bin/update-livetv.py >> /var/log/media-server/livetv.log 2>&1"
+    user: root

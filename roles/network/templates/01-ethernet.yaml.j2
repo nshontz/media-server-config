@@ -1,0 +1,18 @@
+# WARNING: This file is managed by Ansible.
+# DO NOT EDIT MANUALLY - Changes will be overwritten.
+# Edit the source file in the Ansible repository instead.
+
+network:
+  version: 2
+  ethernets:
+    {{ network_interface }}:
+      dhcp4: false
+      dhcp6: false
+      addresses:
+        - {{ static_ip_cidr }}
+      routes:
+        - to: default
+          via: {{ default_gateway }}
+      nameservers:
+        addresses: [{{ dns_servers | join(', ') }}]
+      optional: false

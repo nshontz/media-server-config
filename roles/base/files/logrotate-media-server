@@ -1,0 +1,12 @@
+# WARNING: This file is managed by Ansible.
+# DO NOT EDIT MANUALLY - Changes will be overwritten.
+# Edit the source file in the Ansible repository instead.
+
+/var/log/media-server/*.log {
+    weekly
+    rotate 8
+    compress
+    delaycompress
+    missingok
+    notifempty
+}

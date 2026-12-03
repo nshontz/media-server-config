@@ -1,0 +1,61 @@
+---
+- name: Install HandBrake CLI (for H.265 re-encoding)
+  snap:
+    name: handbrake-jz
+    state: present
+
+# These jobs used to run as separate cron entries and could overlap. They now
+# run in order from the nightly media pipeline below.
+- name: Remove old separate root media cron jobs
+  cron:
+    name: "{{ item }}"
+    user: root
+    state: absent
+  loop:
+    - "Move media files to library"
+    - "Process and organize new media files for Jellyfin"
+
+- name: Remove old separate media user cron jobs
+  cron:
+    name: "{{ item }}"
+    user: "{{ media_user }}"
+    state: absent
+  loop:
+    - "Convert MKV library to MP4"
+    - "Shrink large MP4s to HEVC"
+
+# /mnt/media-library is NTFS via ntfs-3g (umask=000, uid=1000), so owner and
+# mode are fixed by the mount options and not set here.
+- name: Create file-convert script and log directories
+  file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - /mnt/media-library/scripts/file-convert/scripts
+    - /mnt/media-library/scripts/file-convert/logs
+
+- name: Deploy file-convert scripts
+  copy:
+    src: "{{ item }}"
+    dest: "/mnt/media-library/scripts/file-convert/scripts/{{ item }}"
+  loop:
+    - convert_mkv_library.sh
+    - shrink_large_mp4s.py
+
+- name: Deploy nightly media pipeline script
+  copy:
+    src: nightly-media-pipeline.sh
+    dest: /usr/local/bin/nightly-media-pipeline.sh
+    owner: root
+    group: root
+    mode: '0755'
+
+# 09:00 UTC (2 AM MST / 3 AM MDT). Steps run in order; the MP4 shrink step can
+# take about 2 hours.
+- name: Create nightly media pipeline cron job
+  cron:
+    name: "Nightly media pipeline"
+    minute: "0"
+    hour: "9"
+    job: "/usr/local/bin/nightly-media-pipeline.sh {{ media_user }} >> /var/log/media-server/nightly-media-pipeline.log 2>&1"
+    user: root

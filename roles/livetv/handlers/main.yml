@@ -1,0 +1,3 @@
+---
+- name: build live tv lineup
+  shell: /usr/bin/python3 /usr/local/bin/update-livetv.py >> /var/log/media-server/livetv.log 2>&1

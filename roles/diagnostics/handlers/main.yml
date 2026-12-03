@@ -1,0 +1,7 @@
+---
+- name: restart playback monitor
+  systemd:
+    name: playback-monitor
+    state: restarted
+    daemon_reload: yes
+  when: diagnostics_enabled

@@ -1,0 +1,6 @@
+---
+# Validates only. Applying live also reconfigures the Wi-Fi interface and can
+# drop LAN access, so the new config takes effect on the next reboot, or apply
+# it by hand with `sudo netplan try` (rolls back unless confirmed).
+- name: validate netplan
+  command: netplan generate

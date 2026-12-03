@@ -1,0 +1,77 @@
+---
+- name: Install and start the playback monitor
+  when: diagnostics_enabled
+  block:
+    - name: Create playback monitor system user
+      user:
+        name: playback-monitor
+        system: yes
+        shell: /usr/sbin/nologin
+        create_home: no
+
+    - name: Create diagnostics log directory
+      file:
+        path: "{{ playback_monitor_log_dir }}"
+        state: directory
+        owner: playback-monitor
+        group: playback-monitor
+        mode: '0750'
+
+    - name: Deploy playback monitor script
+      copy:
+        src: playback-monitor.py
+        dest: /usr/local/bin/playback-monitor.py
+        owner: root
+        group: root
+        mode: '0755'
+      notify: restart playback monitor
+
+    # Holds the Jellyfin API key, so root-only and kept out of --diff output.
+    - name: Deploy playback monitor settings
+      template:
+        src: playback-monitor.env.j2
+        dest: /etc/default/playback-monitor
+        owner: root
+        group: root
+        mode: '0600'
+      diff: false
+      notify: restart playback monitor
+
+    - name: Deploy playback monitor service
+      template:
+        src: playback-monitor.service.j2
+        dest: /etc/systemd/system/playback-monitor.service
+        owner: root
+        group: root
+        mode: '0644'
+      notify: restart playback monitor
+
+    - name: Configure log rotation for diagnostics logs
+      template:
+        src: logrotate-diagnostics.j2
+        dest: /etc/logrotate.d/media-server-diagnostics
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Enable and start playback monitor
+      systemd:
+        name: playback-monitor
+        state: started
+        enabled: yes
+        daemon_reload: yes
+
+- name: Stop and disable the playback monitor
+  when: not diagnostics_enabled
+  block:
+    - name: Check for playback monitor service
+      stat:
+        path: /etc/systemd/system/playback-monitor.service
+      register: playback_monitor_unit
+
+    - name: Stop and disable playback monitor
+      systemd:
+        name: playback-monitor
+        state: stopped
+        enabled: no
+      when: playback_monitor_unit.stat.exists

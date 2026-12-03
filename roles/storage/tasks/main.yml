@@ -1,0 +1,50 @@
+---
+# No mode: once mounted, ntfs-3g fixes the mode (umask=000) and ignores chmod.
+- name: Create mount point for media library drive
+  file:
+    path: /mnt/media-library
+    state: directory
+
+# WD My Passport 5TB, NTFS via ntfs-3g (FUSE).
+- name: Add fstab entry for media library drive
+  lineinfile:
+    path: /etc/fstab
+    line: "UUID=4EB64F36B64F1E39 /mnt/media-library ntfs-3g umask=000,uid=1000,gid=1000,nofail 0 0"
+    state: present
+    backup: yes
+
+- name: Create mount point for external drive
+  file:
+    path: /mnt/phat
+    state: directory
+    mode: '0755'
+
+- name: Add fstab entry for external drive
+  lineinfile:
+    path: /etc/fstab
+    line: "UUID=BAEC-B479 /mnt/phat exfat umask=000,uid=1000,gid=1000,nofail 0 0"
+    state: present
+    backup: yes
+
+- name: Create shared media directory
+  file:
+    path: /srv/media
+    state: directory
+    mode: '0777'
+    owner: nobody
+    group: nogroup
+
+- name: Create movies directory on external drive
+  file:
+    path: /mnt/phat/movies
+    state: directory
+    mode: '0777'
+    owner: nobody
+    group: nogroup
+
+- name: Create media-library directory structure
+  file:
+    path: /mnt/media-library/Unknown
+    state: directory
+    mode: '0755'
+    recurse: yes
