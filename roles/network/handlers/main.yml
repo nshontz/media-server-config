@@ -4,3 +4,6 @@
 # it by hand with `sudo netplan try` (rolls back unless confirmed).
 - name: validate netplan
   command: netplan generate
+
+- name: apply arp settings
+  command: sysctl -p /etc/sysctl.d/60-arp-single-interface.conf

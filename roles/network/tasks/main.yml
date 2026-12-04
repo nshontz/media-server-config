@@ -7,3 +7,12 @@
     group: root
     mode: '0644'
   notify: validate netplan
+
+- name: Answer ARP only on the interface that owns the address
+  copy:
+    src: 60-arp-single-interface.conf
+    dest: /etc/sysctl.d/60-arp-single-interface.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: apply arp settings

@@ -67,7 +67,7 @@ ansible-playbook jellyfin-playbook.yml --ask-vault-pass
 | Role | What it manages |
 |------|-----------------|
 | `base` | Prerequisite packages, universe repo, render group, `/var/log/media-server` and its logrotate config |
-| `network` | Static IP (netplan) |
+| `network` | Static IP (netplan), ARP settings so the Ethernet address is only answered on Ethernet |
 | `storage` | `/mnt/phat` fstab entry, `/srv/media`, library directories |
 | `jellyfin` | Jellyfin repo, install, service, nightly config backup |
 | `caddy` | Caddy repo, install, Caddyfile |
